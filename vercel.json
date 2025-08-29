@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "routes": [
+    { "src": "/api/chat", "dest": "/api/chat.js" },
+    { "src": "/api/vision", "dest": "/api/vision.js" },
+    { "src": "/api/transcribe", "dest": "/api/transcribe.js" },
+    { "src": "/api/tts", "dest": "/api/tts.js" },
+    { "src": "/", "dest": "/ai_education_one_page_web_layout.html" }
+  ]
+}
+
+

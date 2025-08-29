@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Education — One Page</title>
+<style>
+  :root{
+    --bg:#0b0f1a; --panel:rgba(255,255,255,.06); --stroke:rgba(255,255,255,.12);
+    --text:#e6edf7; --muted:#9fb0c7; --accent1:#6ea8ff; --accent2:#a78bfa; --accent3:#f472b6;
+    --shadow:0 10px 30px rgba(2,8,23,.35);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Inter,Roboto,Ubuntu,Arial;background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(110,168,255,.18), transparent),
+    radial-gradient(1200px 600px at 90% -20%, rgba(167,139,250,.18), transparent),
+    radial-gradient(800px 400px at 50% 120%, rgba(244,114,182,.15), transparent),
+    var(--bg);color:var(--text)}
+  a{color:inherit}
+  .container{max-width:1140px;margin:0 auto;padding:0 20px}
+  .btn{display:inline-flex;align-items:center;gap:10px;padding:12px 18px;border-radius:12px;border:1px solid var(--stroke);background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02));backdrop-filter:blur(8px);box-shadow:var(--shadow);text-decoration:none}
+  .btn.primary{border-color:transparent;background:linear-gradient(135deg,var(--accent2),var(--accent3) 50%,var(--accent1));color:#0b0f1a;font-weight:700}
+  .pill{display:inline-block;padding:6px 10px;border:1px solid var(--stroke);border-radius:999px;background:rgba(255,255,255,.04);color:var(--muted);font-size:12px}
+  header.sticky{position:sticky;top:0;backdrop-filter:blur(10px);background:linear-gradient(180deg, rgba(11,15,26,.75), rgba(11,15,26,.35));border-bottom:1px solid var(--stroke);z-index:50}
+  nav{display:flex;gap:18px;align-items:center}
+  nav a{opacity:.9;text-decoration:none}
+  nav a:hover{opacity:1}
+  .brand{display:flex;gap:10px;align-items:center}
+  .logo{width:28px;height:28px;border-radius:8px;background:conic-gradient(from 180deg,var(--accent2),var(--accent3),var(--accent1));box-shadow:0 0 0 2px rgba(255,255,255,.08) inset}
+  .hero{padding:72px 0}
+  .hero h1{font-size:44px;line-height:1.1;margin:8px 0 12px}
+  .hero p{color:var(--muted);max-width:720px}
+  .grid{display:grid;gap:16px}
+  @media(min-width:900px){.grid.cols-3{grid-template-columns:repeat(3,1fr)}.grid.cols-2{grid-template-columns:repeat(2,1fr)}}
+  .card{border:1px solid var(--stroke);background:var(--panel);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+  .card h3{margin:8px 0 6px;font-size:18px}
+  .muted{color:var(--muted)}
+  .icon{width:22px;height:22px;flex:0 0 22px}
+  section{scroll-margin-top:90px;padding:48px 0}
+  .chip{font-size:12px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--stroke)}
+  .feature{display:flex;gap:12px}
+  .divider{height:1px;background:linear-gradient(90deg,transparent,var(--stroke),transparent);margin:40px 0}
+  .cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+  footer{padding:40px 0;color:var(--muted)}
+  /* pseudo components */
+  .demo{height:160px;border:1px dashed var(--stroke);border-radius:12px;display:grid;place-items:center;color:var(--muted);background:rgba(255,255,255,.02)}
+  /* settings modal */
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:100}
+  .modal{width:min(680px,92vw);border:1px solid var(--stroke);background:var(--panel);border-radius:16px;box-shadow:var(--shadow);padding:18px}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .input{padding:12px 14px;border-radius:10px;border:1px solid var(--stroke);background:rgba(255,255,255,.04);color:var(--text);width:100%}
+  .label{font-size:12px;color:var(--muted)}
+  .kpi{display:flex;gap:10px;align-items:center}
+  .kpi strong{font-size:18px}
+  .badge{padding:4px 8px;border-radius:999px;border:1px solid var(--stroke);background:rgba(255,255,255,.04);font-size:12px;color:var(--muted)}
+  .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+<script>
+  // Utils: DOM helpers
+  const $ = (sel, root=document) => root.querySelector(sel);
+  const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+  // Settings (server-managed keys on Vercel)
+  const DEFAULT_ELEVEN_VOICE = '21m00Tcm4TlvDq8ikWAM'; // Rachel
+  const isTTSEnabled = () => localStorage.getItem('enable_tts') === '1';
+
+  // AI Utilities
+  const AI = {
+    async chat(messages, {model='gpt-4o-mini', temperature=0.3, response_format}={}){
+      const res = await fetch('/api/chat',{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({model, temperature, messages, ...(response_format?{response_format}:{})})
+      });
+      if(!res.ok) throw new Error('Chat API error: '+res.status);
+      const data = await res.json();
+      return (data.content||'').trim();
+    },
+    async chatJSON(messages, {model='gpt-4o-mini', temperature=0.2}={}){
+      const content = await this.chat(messages, {model, temperature, response_format:{type:'json_object'}});
+      try{ return JSON.parse(content); }catch{ return {error:'Invalid JSON', raw:content}; }
+    },
+    async visionAnalyze({imageDataUrl, prompt}){
+      const res = await fetch('/api/vision',{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ imageDataUrl, prompt })
+      });
+      if(!res.ok) throw new Error('Vision API error: '+res.status);
+      const data = await res.json();
+      return (data.content||'').trim();
+    },
+    async transcribe(audioBlob){
+      const base64 = await blobToBase64(audioBlob);
+      const res = await fetch('/api/transcribe',{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ audioBase64: base64, mimeType: audioBlob.type || 'audio/webm' })
+      });
+      if(!res.ok) throw new Error('Transcribe API error: '+res.status);
+      const data = await res.json();
+      return data.text || '';
+    },
+    async tts(text, {voiceId=DEFAULT_ELEVEN_VOICE}={}){
+      const res = await fetch('/api/tts',{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ text, voiceId })
+      });
+      if(!res.ok) throw new Error('TTS API error: '+res.status);
+      return await res.blob();
+    }
+  };
+
+  // MediaRecorder helper
+  async function recordAudioUntilStop({mimeTypes=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/mpeg']}={}){
+    if(!navigator.mediaDevices?.getUserMedia) throw new Error('Microphone not supported');
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    let mimeType = mimeTypes.find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+    const rec = new MediaRecorder(stream, mimeType?{mimeType}:{});
+    const chunks = [];
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    rec.start();
+    return {
+      stop: () => new Promise(resolve => {
+        rec.onstop = () => {
+          stream.getTracks().forEach(t=>t.stop());
+          resolve(new Blob(chunks, {type: mimeType || 'audio/webm'}));
+        };
+        rec.stop();
+      })
+    };
+  }
+
+  function setLoading(el, loading){
+    if(!el) return;
+    el.disabled = !!loading;
+    const original = el.dataset.label || el.textContent;
+    if(!el.dataset.label) el.dataset.label = original;
+    el.innerHTML = loading ? `<span class="spinner"></span>`+ ' Working…' : el.dataset.label;
+  }
+
+  function htmlEscape(s){
+    return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  }
+
+  function blobToBase64(blob){
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = reader.result || '';
+        const base64 = String(res).split(',')[1] || '';
+        resolve(base64);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  // Smooth scroll + Wire up app after DOM ready
+  addEventListener('DOMContentLoaded', () => {
+    // Smooth anchors
+    document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+      const id = a.getAttribute('href');
+      if(!id || id==='#') return; e.preventDefault();
+      document.querySelector(id)?.scrollIntoView({ behavior:'smooth', block:'start' })
+    }));
+
+    // Settings modal
+    const backdrop = $('#settingsModal');
+    $('#btnSettings')?.addEventListener('click', () => {
+      $('#inpOpenAI').value = localStorage.getItem('openai_api_key') || '';
+      $('#inpEleven').value = localStorage.getItem('eleven_api_key') || '';
+      $('#chkTTS').checked = isTTSEnabled();
+      backdrop.style.display = 'flex';
+    });
+    $('#btnCloseSettings')?.addEventListener('click', () => backdrop.style.display='none');
+    backdrop?.addEventListener('click', (e)=>{ if(e.target===backdrop) backdrop.style.display='none'; });
+    $('#btnSaveSettings')?.addEventListener('click', () => {
+      const k1 = $('#inpOpenAI').value.trim();
+      const k2 = $('#inpEleven').value.trim();
+      if(k1) localStorage.setItem('openai_api_key', k1); else localStorage.removeItem('openai_api_key');
+      if(k2) localStorage.setItem('eleven_api_key', k2); else localStorage.removeItem('eleven_api_key');
+      localStorage.setItem('enable_tts', $('#chkTTS').checked ? '1':'0');
+      backdrop.style.display='none';
+      alert('Settings saved');
+    });
+
+    // Study Assistant
+    $('#btnStudyFeedback')?.addEventListener('click', async () => {
+      const btn = $('#btnStudyFeedback');
+      setLoading(btn, true);
+      try{
+        const text = $('#studyText').value.trim();
+        const imgFile = $('#studyImage').files?.[0];
+        const parts = [];
+        if(text){
+          parts.push({type:'text', text});
+        }
+        let feedback = '';
+        if(imgFile){
+          const reader = new FileReader();
+          const dataUrl = await new Promise(res=>{ reader.onload=()=>res(reader.result); reader.readAsDataURL(imgFile); });
+          feedback = await AI.visionAnalyze({
+            imageDataUrl: dataUrl,
+            prompt: 'Analyze this assignment/photo. Identify mistakes, give corrections, and provide 2-3 examples and links. Bulgarian UI.'
+          });
+        }
+        if(!imgFile){
+          const prompt = `Ти си AI Study Assistant. Дай точен feedback на ученик: посочи грешки, предложи корекции, примери и 2-3 ресурса. Текст:\n${text}`;
+          feedback = await AI.chat([{role:'user', content: prompt}]);
+        }
+        $('#studyResult').innerHTML = feedback.replace(/\n/g,'<br/>');
+      }catch(err){
+        $('#studyResult').innerHTML = `<span class="muted">Грешка: ${htmlEscape(err.message||String(err))}</span>`;
+      }finally{
+        setLoading(btn, false);
+      }
+    });
+    let studyRec;
+    $('#btnStudyRecord')?.addEventListener('click', async () => {
+      const btn = $('#btnStudyRecord');
+      if(!btn.dataset.state){
+        try{
+          studyRec = await recordAudioUntilStop({});
+          btn.dataset.state = 'rec'; btn.textContent = 'Stop';
+        }catch(err){ alert(err.message||String(err)); }
+      }else{
+        setLoading(btn, true);
+        try{
+          const audio = await studyRec.stop();
+          btn.dataset.state = ''; btn.textContent = '🎙️ Запиши'
+          const text = await AI.transcribe(audio);
+          $('#studyText').value = ( $('#studyText').value + '\n' + text ).trim();
+        }catch(err){ alert(err.message||String(err)); }
+        finally{ setLoading(btn,false); }
+      }
+    });
+
+    // Speaking Coach
+    let spRec;
+    $('#btnSpeakRecord')?.addEventListener('click', async () => {
+      const btn = $('#btnSpeakRecord');
+      if(!btn.dataset.state){
+        try{
+          spRec = await recordAudioUntilStop({});
+          btn.dataset.state='rec'; btn.textContent = 'Stop';
+          $('#speakStatus').textContent = 'Recording…';
+        }catch(err){ alert(err.message||String(err)); }
+      }else{
+        setLoading(btn, true);
+        try{
+          const audio = await spRec.stop();
+          btn.dataset.state=''; btn.textContent = '🎙️ Говори';
+          $('#speakStatus').textContent = 'Transcribing…';
+          const transcript = await AI.transcribe(audio);
+          $('#speakTranscript').textContent = transcript || '(празно)';
+          $('#speakStatus').textContent = 'Scoring…';
+          const rubric = `Оцени Cambridge-style Speaking (0-9) с JSON {fluency, accuracy, coherence, pronunciation, wpm, notes}. Кратко и конкретно. Текст: ${transcript}`;
+          const result = await AI.chatJSON([{role:'user', content: rubric}]);
+          $('#speakStatus').textContent = '';
+          $('#spFlu').textContent = result.fluency ?? '-';
+          $('#spAcc').textContent = result.accuracy ?? '-';
+          $('#spCoh').textContent = result.coherence ?? '-';
+          $('#spPro').textContent = result.pronunciation ?? '-';
+          $('#spWpm').textContent = result.wpm ?? '-';
+          $('#speakNotes').textContent = result.notes || '';
+          if(isTTSEnabled()){
+            try{
+              const blob = await AI.tts(`Обратна връзка: ${result.notes||'Няма'}`);
+              const url = URL.createObjectURL(blob); const a = new Audio(url); a.play();
+            }catch(e){ console.warn('TTS fail', e); }
+          }
+        }catch(err){ alert(err.message||String(err)); $('#speakStatus').textContent=''; }
+        finally{ setLoading(btn,false); }
+      }
+    });
+
+    // Adaptive Roadmap
+    $('#btnRoadmap')?.addEventListener('click', async () => {
+      const btn = $('#btnRoadmap');
+      setLoading(btn,true);
+      try{
+        const stats = {
+          grammar:{pastPerfect:42}, pronunciation:{vowels:48}, writing:{coherence:55}
+        };
+        const prompt = `Ти си AI наставник. На база статистика ${JSON.stringify(stats)} дай кратък JSON {items:[{skill, level, resources:[{title,url}], exercises:[{title,desc}]}]} с фокус върху слабите места.`;
+        const data = await AI.chatJSON([{role:'user', content: prompt}]);
+        const items = data.items || [];
+        $('#roadmap').innerHTML = items.map(it => (
+          `<div class="card"><strong>${htmlEscape(it.skill||'')}</strong>`+
+          `<div class="muted">Ниво: ${htmlEscape(String(it.level||''))}</div>`+
+          `<div class="muted">Ресурси: ${(it.resources||[]).map(r=>`<a href="${htmlEscape(r.url||'#')}">${htmlEscape(r.title||'Link')}</a>`).join(', ')}</div>`+
+          `</div>`)).join('') || '<div class="muted">Няма данни</div>';
+      }catch(err){ $('#roadmap').innerHTML = `<span class="muted">Грешка: ${htmlEscape(err.message||String(err))}</span>`; }
+      finally{ setLoading(btn,false); }
+    });
+
+    // Exam Simulator
+    const exam = {
+      durationSec: 600,
+      questions:[
+        {q:'Choose the correct Past Perfect form: When I arrived, they ____', options:['have left','had left','left'], answer:1},
+        {q:'IELTS Reading: Synonym of "rapid"', options:['slow','quick','difficult'], answer:1},
+        {q:'Cambridge Use of English: Select correct preposition: interested ___', options:['on','of','in'], answer:2}
+      ]
+    };
+    let timerId;
+    function renderExam(){
+      const wrap = $('#examWrap');
+      wrap.innerHTML = exam.questions.map((qq,i)=>{
+        return `<div class="card"><div><strong>Q${i+1}.</strong> ${htmlEscape(qq.q)}</div>`+
+               `<div class="row" style="margin-top:8px">`+
+               qq.options.map((op,oi)=>`<label class="badge"><input type="radio" name="q${i}" value="${oi}"> ${htmlEscape(op)}</label>`).join('')+
+               `</div></div>`;
+      }).join('')+
+      `<div class="card"><div><strong>Writing</strong></div><textarea id="examWriting" class="input" rows="6" placeholder="Write 120-150 words..."></textarea></div>`+
+      `<button id="btnSubmitExam" class="btn primary">Предай</button>`;
+      $('#btnSubmitExam').addEventListener('click', onSubmitExam);
+    }
+    function startTimer(sec){
+      let remain = sec; clearInterval(timerId);
+      const el = $('#examTimer');
+      timerId = setInterval(()=>{
+        const m = Math.floor(remain/60).toString().padStart(2,'0');
+        const s = (remain%60).toString().padStart(2,'0');
+        el.textContent = `${m}:${s}`;
+        if(remain--<=0){ clearInterval(timerId); onSubmitExam(); }
+      }, 1000);
+    }
+    $('#btnStartExam')?.addEventListener('click', () => {
+      renderExam(); startTimer(exam.durationSec);
+    });
+    async function onSubmitExam(){
+      clearInterval(timerId);
+      const answers = exam.questions.map((_,i)=>{
+        const sel = document.querySelector(`input[name="q${i}"]:checked`);
+        return sel? Number(sel.value): -1;
+      });
+      const correct = answers.reduce((acc,v,i)=>acc + (v===exam.questions[i].answer?1:0), 0);
+      const writing = $('#examWriting')?.value?.trim() || '';
+      $('#examResult').innerHTML = 'Scoring…';
+      let writingScore = {band: '-', feedback: ''};
+      if(writing){
+        const rubric = `Оцени IELTS Writing Task 1/2 по CEFR и дай кратки препоръки. Върни JSON {band, feedback}. Текст: ${writing}`;
+        try{ writingScore = await AI.chatJSON([{role:'user', content: rubric}]); }catch(e){ writingScore = {band:'-', feedback:'Error'}; }
+      }
+      const total = correct;
+      $('#examResult').innerHTML = `<div class="card"><div class="kpi"><strong>Reading/Listening:</strong> ${total}/${exam.questions.length}</div>`+
+        `<div class="kpi"><strong>Writing band:</strong> ${htmlEscape(String(writingScore.band||'-'))}</div>`+
+        `<div class="muted" style="margin-top:8px">${htmlEscape(String(writingScore.feedback||''))}</div></div>`;
+    }
+
+    // Parent Reports
+    $('#btnParentReport')?.addEventListener('click', async () => {
+      const btn = $('#btnParentReport');
+      setLoading(btn,true);
+      try{
+        const context = {
+          speaking:{fluency: $('#spFlu').textContent, accuracy: $('#spAcc').textContent},
+          exam:{readingListening: $('#examResult')?.textContent?.match(/(\d+)\/(\d+)/)?.[0]||''}
+        };
+        const prompt = `Създай кратък родителски отчет на български на база данни ${JSON.stringify(context)}. Структура: 1) Силни страни 2) Нужда от подобрение 3) Конкретни задачи вкъщи (bullet points).`;
+        const text = await AI.chat([{role:'user', content: prompt}]);
+        $('#parentReport').innerHTML = text.replace(/\n/g,'<br/>');
+        if(isTTSEnabled()){
+          try{ const blob = await AI.tts(text); const url = URL.createObjectURL(blob); new Audio(url).play(); }catch(e){ /* ignore */ }
+        }
+      }catch(err){ $('#parentReport').innerHTML = `<span class="muted">Грешка: ${htmlEscape(err.message||String(err))}</span>` }
+      finally{ setLoading(btn,false); }
+    });
+  });
+</script>
+</head>
+<body>
+  <header class="sticky">
+    <div class="container" style="display:flex;justify-content:space-between;align-items:center;padding:10px 0">
+      <a class="brand" href="#">
+        <span class="logo"></span>
+        <strong>AI Education</strong>
+      </a>
+      <nav>
+        <a href="#study">Study</a>
+        <a href="#speaking">Speaking</a>
+        <a href="#adaptive">Roadmap</a>
+        <a href="#exam">Exam</a>
+        <a href="#parents">Parents</a>
+        <a href="#contact" class="btn">Demo</a>
+        <button id="btnSettings" class="btn" type="button" style="cursor:pointer">Settings</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <span class="pill">Едностранично демо</span>
+        <h1>Ученици учат по‑умно. Учителите печелят време. Родителите имат яснота.</h1>
+        <p>Модерен уеб интерфейс с пет модула: AI Study Assistant, Speaking Coach, Adaptive Roadmap, Exam Simulator и Parent Reports. Всичко на едно място, с чиста навигация и стъклени панели.</p>
+        <div class="cta" style="margin-top:18px">
+          <a class="btn primary" href="#contact">Запази демо</a>
+          <a class="btn" href="#study">Виж модулите</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <section id="study">
+      <div class="container">
+        <div style="display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:flex-start">
+          <div style="flex:1 1 420px;min-width:320px">
+            <span class="chip">1</span>
+            <h2 style="margin:10px 0 6px">AI Study Assistant</h2>
+            <p class="muted">Качи или снимай домашното. Системата извлича задачите и връща точни корекции, обяснения и примери. Подходящо за текст и снимки.</p>
+            <ul class="muted" style="margin:10px 0 0; padding-left:18px">
+              <li>Открояване на грешките и предложения за поправки</li>
+              <li>Линкове към релевантни ресурси</li>
+              <li>Бърз преглед от учител с право на корекция</li>
+            </ul>
+          </div>
+          <div class="card" style="flex:1 1 420px;min-width:320px">
+            <div class="row">
+              <input id="studyImage" type="file" accept="image/*" class="input" aria-label="Снимка/изображение"/>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <textarea id="studyText" class="input" rows="6" placeholder="Въведи текст или използвай микрофона..."></textarea>
+            </div>
+            <div class="row" style="margin-top:8px;align-items:center">
+              <button id="btnStudyRecord" class="btn" type="button">🎙️ Запиши</button>
+              <button id="btnStudyFeedback" class="btn primary" type="button">Изпрати за AI feedback</button>
+            </div>
+            <div id="studyResult" class="muted" style="margin-top:10px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="speaking">
+      <div class="container">
+        <div style="display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:flex-start">
+          <div class="card" style="flex:1 1 420px;min-width:320px">
+            <div class="row" style="align-items:center">
+              <button id="btnSpeakRecord" class="btn" type="button">🎙️ Говори</button>
+              <span id="speakStatus" class="muted"></span>
+            </div>
+            <div style="margin-top:8px">
+              <div class="label">Транскрипция</div>
+              <div id="speakTranscript" class="muted" style="min-height:40px"></div>
+            </div>
+            <div class="grid cols-2" style="margin-top:10px">
+              <div class="card kpi"><strong>Fluency</strong> <span id="spFlu" class="badge">-</span></div>
+              <div class="card kpi"><strong>Accuracy</strong> <span id="spAcc" class="badge">-</span></div>
+              <div class="card kpi"><strong>Coherence</strong> <span id="spCoh" class="badge">-</span></div>
+              <div class="card kpi"><strong>Pronunciation</strong> <span id="spPro" class="badge">-</span></div>
+            </div>
+            <div class="row" style="margin-top:8px"><span class="badge">WPM: <span id="spWpm">-</span></span></div>
+            <div style="margin-top:8px">
+              <div class="label">Бележки</div>
+              <div id="speakNotes" class="muted"></div>
+            </div>
+          </div>
+          <div style="flex:1 1 420px;min-width:320px">
+            <span class="chip">2</span>
+            <h2 style="margin:10px 0 6px">AI Speaking Coach</h2>
+            <p class="muted">Запис на глас и обратна връзка в Cambridge стил: Fluency, Accuracy, Coherence, Pronunciation. Готово за IELTS/Cambridge подготовка.</p>
+            <div class="grid cols-2" style="margin-top:8px">
+              <div class="card feature">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v18M8 5v14M16 8v8" stroke-width="2"/></svg>
+                <div><strong>Метрики</strong><div class="muted">WPM, паузи, граматични грешки, лексика</div></div>
+              </div>
+              <div class="card feature">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9" stroke-width="2"/><path d="M8 12h8" stroke-width="2"/></svg>
+                <div><strong>Произношение</strong><div class="muted">Минимални двойки и таргетирани дрилове</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="adaptive">
+      <div class="container">
+        <div style="display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:flex-start">
+          <div style="flex:1 1 420px;min-width:320px">
+            <span class="chip">3</span>
+            <h2 style="margin:10px 0 6px">Adaptive Learning Roadmap</h2>
+            <p class="muted">Анализ на последните резултати и умения → персонален план с ресурси и упражнения. Фокус върху най‑слабите звена за по‑бърз напредък.</p>
+            <div class="grid cols-3" style="margin-top:8px">
+              <div class="card"><strong>Grammar.PastPerfect</strong><div class="muted">Ниво: 42% • 3 ресурса</div></div>
+              <div class="card"><strong>Pronunciation.Vowels</strong><div class="muted">Ниво: 48% • 2 дрилa</div></div>
+              <div class="card"><strong>Writing.Coherence</strong><div class="muted">Ниво: 55% • 2 задачи</div></div>
+            </div>
+          </div>
+          <div class="card" style="flex:1 1 420px;min-width:320px">
+            <button id="btnRoadmap" class="btn primary" type="button">Генерирай Roadmap</button>
+            <div id="roadmap" class="grid cols-3" style="margin-top:10px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="exam">
+      <div class="container">
+        <div style="display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:flex-start">
+          <div class="card" style="flex:1 1 420px;min-width:320px">
+            <div class="row" style="align-items:center;justify-content:space-between">
+              <span class="badge">⏱ <span id="examTimer">10:00</span></span>
+              <button id="btnStartExam" class="btn primary" type="button">Старт</button>
+            </div>
+            <div id="examWrap" style="margin-top:10px"></div>
+            <div id="examResult" style="margin-top:10px"></div>
+          </div>
+          <div style="flex:1 1 420px;min-width:320px">
+            <span class="chip">4</span>
+            <h2 style="margin:10px 0 6px">AI Exam Simulator</h2>
+            <p class="muted">Симулации за Cambridge/IELTS. Автоматично оценяване за Listening/Reading и рубрично за Writing/Speaking. Моментален резултат и препоръки.</p>
+            <div class="grid cols-2" style="margin-top:8px">
+              <div class="card feature">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 8v4l3 2" stroke-width="2"/><circle cx="12" cy="12" r="9" stroke-width="2"/></svg>
+                <div><strong>Реалистичен тайминг</strong><div class="muted">Автосейв и част по част</div></div>
+              </div>
+              <div class="card feature">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 12h16M4 16h10M4 8h16" stroke-width="2"/></svg>
+                <div><strong>Репорт</strong><div class="muted">CEFR прогноза и следващи стъпки</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="parents">
+      <div class="container">
+        <div style="display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:flex-start">
+          <div style="flex:1 1 420px;min-width:320px">
+            <span class="chip">5</span>
+            <h2 style="margin:10px 0 6px">AI Parent Reports</h2>
+            <p class="muted">Кратки седмични отчети за родители: силни и слаби страни, трендове и конкретни задачи вкъщи. Повече прозрачност и доверие.</p>
+            <ul class="muted" style="margin:10px 0 0; padding-left:18px">
+              <li>Детайли по listening, reading, writing, speaking</li>
+              <li>Ясни препоръки с линкове към упражнения</li>
+              <li>История на прогреса по периоди</li>
+            </ul>
+          </div>
+          <div class="card" style="flex:1 1 420px;min-width:320px">
+            <button id="btnParentReport" class="btn primary" type="button">Генерирай отчет</button>
+            <div id="parentReport" class="muted" style="margin-top:10px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <section id="contact">
+      <div class="container">
+        <div class="card" style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between">
+          <div>
+            <h3 style="margin:0 0 4px">Готово за демо</h3>
+            <div class="muted">Остави контакт и ще върнем линк към интерактивна версия.</div>
+          </div>
+          <form onsubmit="event.preventDefault(); alert('Изпратено.');" style="display:flex;gap:10px;flex-wrap:wrap">
+            <input aria-label="Имейл" required placeholder="Имейл" style="padding:12px 14px;border-radius:10px;border:1px solid var(--stroke);background:rgba(255,255,255,.04);color:var(--text)" />
+            <button class="btn primary" type="submit">Изпрати</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div class="muted">© 2025 AI Education. Всички права запазени.</div>
+      <div style="display:flex;gap:12px" class="muted">
+        <a href="#">Политика за поверителност</a>
+        <a href="#">Условия</a>
+      </div>
+    </div>
+  </footer>
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin:0">Настройки</h3>
+        <button id="btnCloseSettings" class="btn" type="button">Затвори</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div style="flex:1 1 320px">
+          <div class="label">OpenAI API Key</div>
+          <input id="inpOpenAI" class="input" placeholder="sk-..."/>
+        </div>
+        <div style="flex:1 1 320px">
+          <div class="label">ElevenLabs API Key</div>
+          <input id="inpEleven" class="input" placeholder="xi-..."/>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px;align-items:center">
+        <label class="badge" style="cursor:pointer"><input id="chkTTS" type="checkbox"/> Enable TTS (ElevenLabs)</label>
+        <span class="muted">Глас по подразбиране: Rachel</span>
+      </div>
+      <div class="row" style="margin-top:12px;justify-content:flex-end">
+        <button id="btnSaveSettings" class="btn primary" type="button">Запази</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

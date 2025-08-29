@@ -1,0 +1,27 @@
+export const config = { runtime: 'edge' };
+
+export default async function handler(request) {
+  try {
+    const { messages, model = 'gpt-4o-mini', temperature = 0.3, response_format } = await request.json();
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) {
+      return new Response(JSON.stringify({ error: 'Missing OPENAI_API_KEY' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+    }
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+      body: JSON.stringify({ model, temperature, messages, ...(response_format ? { response_format } : {}) })
+    });
+    if (!res.ok) {
+      const t = await res.text();
+      return new Response(JSON.stringify({ error: 'OpenAI error', detail: t }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+    }
+    const data = await res.json();
+    const content = data.choices?.[0]?.message?.content ?? '';
+    return new Response(JSON.stringify({ content }), { headers: { 'Content-Type': 'application/json' } });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: String(e?.message || e) }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+  }
+}
+
+
