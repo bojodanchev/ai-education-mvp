@@ -95,7 +95,7 @@
       const base64 = await blobToBase64(audioBlob);
       const res = await fetch('/api/transcribe',{
         method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ audioBase64: base64, mimeType: audioBlob.type || 'audio/webm' })
+        body: JSON.stringify({ audioBase64: base64, mimeType: audioBlob.type || 'audio/webm', language: (document.getElementById('speakLang')?.value||'auto') })
       });
       if(!res.ok) throw new Error('Transcribe API error: '+res.status);
       const data = await res.json();
@@ -156,6 +156,30 @@
     });
   }
 
+  async function compressImageToDataUrl(file, {maxWidth=1280, maxHeight=1280, quality=0.7}={}){
+    const img = await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      const reader = new FileReader();
+      reader.onload = () => { image.src = reader.result; };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const w = img.width, h = img.height;
+    let targetW = w, targetH = h;
+    const ratio = Math.min(maxWidth / w, maxHeight / h, 1);
+    targetW = Math.round(w * ratio);
+    targetH = Math.round(h * ratio);
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW; canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+    // Always encode to JPEG to keep size small
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+    return dataUrl;
+  }
+
   // Smooth scroll + Wire up app after DOM ready
   addEventListener('DOMContentLoaded', () => {
     // Smooth anchors
@@ -198,8 +222,7 @@
         }
         let feedback = '';
         if(imgFile){
-          const reader = new FileReader();
-          const dataUrl = await new Promise(res=>{ reader.onload=()=>res(reader.result); reader.readAsDataURL(imgFile); });
+          const dataUrl = await compressImageToDataUrl(imgFile, {maxWidth: 1280, maxHeight: 1280, quality: 0.7});
           feedback = await AI.visionAnalyze({
             imageDataUrl: dataUrl,
             prompt: 'Analyze this assignment/photo. Identify mistakes, give corrections, and provide 2-3 examples and links. Bulgarian UI.'
@@ -237,7 +260,7 @@
     });
 
     // Speaking Coach
-    let spRec;
+    let spRec; let spRecStartAt; let spAutoStop;
     $('#btnSpeakRecord')?.addEventListener('click', async () => {
       const btn = $('#btnSpeakRecord');
       if(!btn.dataset.state){
@@ -245,6 +268,9 @@
           spRec = await recordAudioUntilStop({});
           btn.dataset.state='rec'; btn.textContent = 'Stop';
           $('#speakStatus').textContent = 'Recording…';
+          spRecStartAt = Date.now();
+          clearTimeout(spAutoStop);
+          spAutoStop = setTimeout(()=>{ if(btn.dataset.state==='rec') btn.click(); }, 60000); // auto stop at 60s
         }catch(err){ alert(err.message||String(err)); }
       }else{
         setLoading(btn, true);
@@ -252,17 +278,21 @@
           const audio = await spRec.stop();
           btn.dataset.state=''; btn.textContent = '🎙️ Говори';
           $('#speakStatus').textContent = 'Transcribing…';
+          clearTimeout(spAutoStop);
           const transcript = await AI.transcribe(audio);
           $('#speakTranscript').textContent = transcript || '(празно)';
           $('#speakStatus').textContent = 'Scoring…';
-          const rubric = `Оцени Cambridge-style Speaking (0-9) с JSON {fluency, accuracy, coherence, pronunciation, wpm, notes}. Кратко и конкретно. Текст: ${transcript}`;
+          const durationSec = Math.max(1, Math.round((Date.now() - (spRecStartAt||Date.now()))/1000));
+          const words = (transcript||'').trim().split(/\s+/).filter(Boolean).length;
+          const wpm = Math.round((words / durationSec) * 60);
+          $('#spWpm').textContent = String(wpm);
+          const rubric = `Оцени Cambridge-style Speaking (0-9) с JSON {fluency, accuracy, coherence, pronunciation, notes}. Кратко и конкретно. Текст: ${transcript}`;
           const result = await AI.chatJSON([{role:'user', content: rubric}]);
           $('#speakStatus').textContent = '';
           $('#spFlu').textContent = result.fluency ?? '-';
           $('#spAcc').textContent = result.accuracy ?? '-';
           $('#spCoh').textContent = result.coherence ?? '-';
           $('#spPro').textContent = result.pronunciation ?? '-';
-          $('#spWpm').textContent = result.wpm ?? '-';
           $('#speakNotes').textContent = result.notes || '';
           if(isTTSEnabled()){
             try{
@@ -441,6 +471,11 @@
           <div class="card" style="flex:1 1 420px;min-width:320px">
             <div class="row" style="align-items:center">
               <button id="btnSpeakRecord" class="btn" type="button">🎙️ Говори</button>
+              <select id="speakLang" class="input" style="max-width:160px">
+                <option value="auto">Auto</option>
+                <option value="bg">Bulgarian (bg)</option>
+                <option value="en">English (en)</option>
+              </select>
               <span id="speakStatus" class="muted"></span>
             </div>
             <div style="margin-top:8px">

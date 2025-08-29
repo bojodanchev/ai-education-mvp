@@ -12,7 +12,7 @@ function b64ToUint8Array(base64) {
 
 export default async function handler(request) {
   try {
-    const { audioBase64, mimeType = 'audio/webm' } = await request.json();
+    const { audioBase64, mimeType = 'audio/webm', language } = await request.json();
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) {
       return new Response(JSON.stringify({ error: 'Missing OPENAI_API_KEY' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
@@ -23,6 +23,9 @@ export default async function handler(request) {
     const form = new FormData();
     form.append('file', new File([blob], 'speech.webm', { type: mimeType }));
     form.append('model', 'whisper-1');
+    if (language && language !== 'auto') {
+      form.append('language', language);
+    }
 
     const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
       method: 'POST',
