@@ -1,6 +1,15 @@
 export const config = { runtime: 'edge' };
 
 export default async function handler(request) {
+  if (request.method !== 'POST') {
+    return new Response(
+      JSON.stringify({ error: 'Method not allowed' }),
+      {
+        status: 405,
+        headers: { 'Allow': 'POST', 'Content-Type': 'application/json' }
+      }
+    );
+  }
   try {
     const { imageDataUrl, prompt } = await request.json();
     const apiKey = process.env.OPENAI_API_KEY;

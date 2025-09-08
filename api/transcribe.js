@@ -11,6 +11,15 @@ function b64ToUint8Array(base64) {
 }
 
 export default async function handler(request) {
+  if (request.method !== 'POST') {
+    return new Response(
+      JSON.stringify({ error: 'Method not allowed' }),
+      {
+        status: 405,
+        headers: { 'Allow': 'POST', 'Content-Type': 'application/json' }
+      }
+    );
+  }
   try {
     const { audioBase64, mimeType = 'audio/webm', language } = await request.json();
     const apiKey = process.env.OPENAI_API_KEY;
