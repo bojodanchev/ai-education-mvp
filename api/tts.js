@@ -1,6 +1,15 @@
 export const config = { runtime: 'edge' };
 
 export default async function handler(request) {
+  if (request.method !== 'POST') {
+    return new Response(
+      JSON.stringify({ error: 'Method not allowed' }),
+      {
+        status: 405,
+        headers: { 'Allow': 'POST', 'Content-Type': 'application/json' }
+      }
+    );
+  }
   try {
     const { text, voiceId = '21m00Tcm4TlvDq8ikWAM' } = await request.json();
     const key = process.env.ELEVENLABS_API_KEY;
